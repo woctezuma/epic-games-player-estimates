@@ -9,7 +9,9 @@ def write_as_csv_row(values, f):
     return
 
 
-def export_to_csv(data, fname, headers=[], fields=[]):
+def export_to_csv(data, fname, headers=None, fields=None):
+    headers = headers or []
+    fields = fields or []
     with open(fname, "w", encoding="utf8") as f:
         write_as_csv_row(headers, f)
         for entry in data:
