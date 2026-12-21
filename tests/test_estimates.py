@@ -4,6 +4,7 @@ from src.estimates import (
     build_player_estimate_rows,
     compute_bayes_rating,
     compute_rating_statistics,
+    correlation_groups,
     estimate_player_count,
     fisher_z_confidence_interval,
     get_base_achievement_set,
@@ -188,3 +189,58 @@ def test_build_player_estimate_rows_skips_empty_achievement_sets():
     achievements = {'sandbox-a': product}
     ratings = {'sandbox-a': {'averageRating': 4.5, 'ratingCount': 100}}
     assert build_player_estimate_rows(achievements, ratings, {}) == []
+
+
+def make_row(num_achievements, bayes_rating, estimated_players):
+    return {
+        'num_achievements': num_achievements,
+        'bayes_rating': bayes_rating,
+        'estimated_players': estimated_players,
+    }
+
+
+def test_correlation_groups_bucket_rows_by_achievement_count():
+    rows = [
+        make_row(10, 4.0, 1000),
+        make_row(29, 4.5, 2000),
+        make_row(30, 3.0, 3000),
+        make_row(59, 3.5, 4000),
+        make_row(60, 5.0, 5000),
+        make_row(122, 2.5, 6000),
+    ]
+    groups = correlation_groups(rows)
+    assert [group['label'] for group in groups] == ['0-29', '30-59', '60+']
+    assert [group['sample_size'] for group in groups] == [2, 2, 2]
+
+
+def test_correlation_groups_perfect_correlation():
+    rows = [
+        make_row(10, 1.0, 100),
+        make_row(20, 2.0, 200),
+        make_row(30, 3.0, 300),
+        make_row(40, 4.0, 400),
+    ]
+    groups = correlation_groups(rows, buckets=[('all', 0, None)])
+    assert groups[0]['sample_size'] == 4
+    assert groups[0]['pearson'] == pytest.approx(1.0)
+    assert groups[0]['spearman'] == pytest.approx(1.0)
+
+
+def test_correlation_groups_skips_incomplete_rows():
+    rows = [
+        make_row(10, 4.0, 1000),
+        make_row(None, 4.0, 1000),
+        make_row(20, None, 1000),
+        make_row(30, 4.0, None),
+    ]
+    groups = correlation_groups(rows)
+    assert [group['sample_size'] for group in groups] == [1, 0, 0]
+    assert groups[0]['pearson'] is None
+    assert groups[1]['pearson'] is None
+    assert groups[1]['spearman'] is None
+
+
+def test_correlation_groups_with_no_rows():
+    groups = correlation_groups([])
+    assert [group['sample_size'] for group in groups] == [0, 0, 0]
+    assert all(group['pearson'] is None for group in groups)

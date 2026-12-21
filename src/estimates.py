@@ -68,6 +68,34 @@ def fisher_z_confidence_interval(correlation, sample_size):
     return math.tanh(z_score - margin), math.tanh(z_score + margin)
 
 
+ACHIEVEMENT_COUNT_BUCKETS = [('0-29', 0, 30), ('30-59', 30, 60), ('60+', 60, None)]
+
+
+def correlation_groups(rows, buckets=ACHIEVEMENT_COUNT_BUCKETS):
+    groups = []
+    for label, lower, upper in buckets:
+        group_rows = [
+            row
+            for row in rows
+            if row['estimated_players'] is not None
+            and row['bayes_rating'] is not None
+            and row['num_achievements'] is not None
+            and lower <= row['num_achievements']
+            and (upper is None or row['num_achievements'] < upper)
+        ]
+        bayes_ratings = [row['bayes_rating'] for row in group_rows]
+        estimated_players = [row['estimated_players'] for row in group_rows]
+        groups.append(
+            {
+                'label': label,
+                'sample_size': len(group_rows),
+                'pearson': pearson_correlation(bayes_ratings, estimated_players),
+                'spearman': spearman_correlation(bayes_ratings, estimated_players),
+            }
+        )
+    return groups
+
+
 def build_player_estimate_rows(achievement_data, game_rating_data, slug_by_sandbox):
     mean_rating, mean_count = compute_rating_statistics(game_rating_data)
     rows = []
