@@ -19,9 +19,19 @@ pip install -r requirements.txt
 python main.py
 ```
 
+Optional arguments:
+
+```bash
+python main.py --data-dir /path/to/data --output /path/to/player_estimates.csv --quiet
+```
+
+-   `--data-dir`: folder containing `achievements.json`, `game_ratings.json` and `sandbox_ids.json` (default: `data/` next to `main.py`).
+-   `--output`: output CSV file (default: `data/player_estimates.csv`).
+-   `--quiet`: only write the output CSV, without printing statistics.
+
 The pipeline removes products with broken achievements, keeps the products present in both the achievements and the ratings datasets, and estimates the number of players of each game. Exclusion reasons are printed for products with no achievements, no positive achievement rarity, or missing or incomplete achievement sets.
 
-It writes `data/player_estimates.csv` and prints the Pearson and Spearman correlations between the Bayes rating and the estimated number of players. Input paths and the default output path are resolved relative to the repository root, so the script can be run from any working directory.
+It writes `data/player_estimates.csv` and prints the Pearson and Spearman correlations between the Bayes rating and the estimated number of players, both overall and grouped by achievement count (`0-29`, `30-59`, `60+`). Input paths and the default output path are resolved relative to the repository root, so the script can be run from any working directory.
 
 ## Methodology
 

@@ -1,10 +1,12 @@
+import argparse
 from pathlib import Path
 
 from src.csv_utils import export_to_csv
 from src.data_filters import intersect_sandbox_ids, remove_broken_achievements
-from src.data_utils import load_achievements, load_game_ratings, load_sandbox_ids_dict
+from src.data_utils import DATA_FOLDER, load_achievements, load_game_ratings, load_sandbox_ids_dict
 from src.estimates import (
     build_player_estimate_rows,
+    correlation_groups,
     fisher_z_confidence_interval,
     pearson_correlation,
     spearman_correlation,
@@ -50,10 +52,10 @@ def format_correlation(correlation, sample_size):
     return f'{value} (95% CI [{lower:.3f}, {upper:.3f}]; n = {sample_size})'
 
 
-def main(output_fname=OUTPUT_FNAME, verbose=True):
-    achievement_data = load_achievements()
-    game_rating_data = load_game_ratings()
-    sandbox_ids_dict = load_sandbox_ids_dict()
+def main(output_fname=OUTPUT_FNAME, verbose=True, data_folder=DATA_FOLDER):
+    achievement_data = load_achievements(data_folder)
+    game_rating_data = load_game_ratings(data_folder)
+    sandbox_ids_dict = load_sandbox_ids_dict(data_folder)
     slug_by_sandbox = {sandbox_id: slug for slug, sandbox_id in sandbox_ids_dict.items()}
 
     achievement_data = remove_broken_achievements(achievement_data, verbose=verbose)
@@ -90,9 +92,46 @@ def main(output_fname=OUTPUT_FNAME, verbose=True):
             'Spearman correlation (Bayes rating vs. estimated players) = '
             f'{format_correlation(spearman, len(correlation_rows))}'
         )
+        for group in correlation_groups(rows):
+            label = group['label']
+            sample_size = group['sample_size']
+            print(
+                f'Pearson correlation (Bayes rating vs. estimated players, {label} achievements) = '
+                f'{format_correlation(group["pearson"], sample_size)}'
+            )
+            print(
+                f'Spearman correlation (Bayes rating vs. estimated players, {label} achievements) = '
+                f'{format_correlation(group["spearman"], sample_size)}'
+            )
 
     return rows
 
 
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(
+        description='Estimate Epic Games player counts and correlate them with Bayes ratings.'
+    )
+    parser.add_argument(
+        '--data-dir',
+        type=Path,
+        default=DATA_FOLDER,
+        help='folder containing achievements.json, game_ratings.json and sandbox_ids.json '
+        f'(default: {DATA_FOLDER})',
+    )
+    parser.add_argument(
+        '--output',
+        type=Path,
+        default=OUTPUT_FNAME,
+        help=f'output CSV file (default: {OUTPUT_FNAME})',
+    )
+    parser.add_argument(
+        '--quiet',
+        action='store_true',
+        help='only write the output CSV, without printing statistics',
+    )
+    return parser.parse_args(argv)
+
+
 if __name__ == '__main__':
-    main()
+    args = parse_args()
+    main(output_fname=args.output, verbose=not args.quiet, data_folder=args.data_dir)
