@@ -5,6 +5,7 @@ from src.estimates import (
     compute_bayes_rating,
     compute_rating_statistics,
     estimate_player_count,
+    fisher_z_confidence_interval,
     get_base_achievement_set,
     pearson_correlation,
     rank_values,
@@ -39,6 +40,10 @@ def test_get_base_achievement_set_prefers_base():
 def test_get_base_achievement_set_falls_back_to_first():
     product = {'achievementSets': [{'isBase': False, 'numCompleted': 1}]}
     assert get_base_achievement_set(product)['numCompleted'] == 1
+
+
+def test_get_base_achievement_set_with_no_sets():
+    assert get_base_achievement_set({'achievementSets': []}) is None
 
 
 def test_estimate_player_count():
@@ -79,6 +84,10 @@ def test_compute_bayes_rating_without_ratings():
     assert compute_bayes_rating(4.88, 0, 4.5, 100) == 4.5
 
 
+def test_compute_bayes_rating_with_zero_denominator():
+    assert compute_bayes_rating(0, 0, 0, 0) is None
+
+
 def test_pearson_correlation_perfect_positive():
     assert pearson_correlation([1, 2, 3], [2, 4, 6]) == pytest.approx(1.0)
 
@@ -92,6 +101,18 @@ def test_pearson_correlation_with_constant_input():
     assert pearson_correlation([1, 2, 3], [1, 1, 1]) is None
 
 
+@pytest.mark.parametrize('correlation', [pearson_correlation, spearman_correlation])
+def test_correlation_with_fewer_than_two_values(correlation):
+    assert correlation([], []) is None
+    assert correlation([1], [2]) is None
+
+
+@pytest.mark.parametrize('correlation', [pearson_correlation, spearman_correlation])
+def test_correlation_with_mismatched_lengths(correlation):
+    with pytest.raises(ValueError, match='same length'):
+        correlation([1, 2], [1])
+
+
 def test_rank_values_with_ties():
     assert rank_values([10, 20, 20, 30]) == [1.0, 2.5, 2.5, 4.0]
     assert rank_values([30, 10, 20]) == [3.0, 1.0, 2.0]
@@ -100,6 +121,20 @@ def test_rank_values_with_ties():
 def test_spearman_correlation():
     assert spearman_correlation([1, 2, 3], [10, 20, 30]) == pytest.approx(1.0)
     assert spearman_correlation([1, 2, 3], [30, 20, 10]) == pytest.approx(-1.0)
+
+
+def test_fisher_z_confidence_interval():
+    lower, upper = fisher_z_confidence_interval(0.5, 100)
+    assert lower == pytest.approx(0.336, abs=0.001)
+    assert upper == pytest.approx(0.634, abs=0.001)
+
+
+@pytest.mark.parametrize(
+    ('correlation', 'sample_size'),
+    [(None, 100), (0.5, 3), (1.0, 100), (-1.0, 100)],
+)
+def test_fisher_z_confidence_interval_when_undefined(correlation, sample_size):
+    assert fisher_z_confidence_interval(correlation, sample_size) is None
 
 
 def test_build_player_estimate_rows():
@@ -138,3 +173,18 @@ def test_build_player_estimate_rows_uses_sandbox_id_as_fallback_slug():
     ratings = {'sandbox-a': {'averageRating': 4.5, 'ratingCount': 100}}
     rows = build_player_estimate_rows(achievements, ratings, {})
     assert rows[0]['slug'] == 'sandbox-a'
+
+
+def test_build_player_estimate_rows_with_zero_bayes_denominator():
+    achievements = {'sandbox-a': make_product(1000, 10, 1.0, [50])}
+    ratings = {'sandbox-a': {'averageRating': 0, 'ratingCount': 0}}
+    rows = build_player_estimate_rows(achievements, ratings, {})
+    assert rows[0]['bayes_rating'] is None
+
+
+def test_build_player_estimate_rows_skips_empty_achievement_sets():
+    product = make_product(1000, 10, 1.0, [50])
+    product['achievementSets'] = []
+    achievements = {'sandbox-a': product}
+    ratings = {'sandbox-a': {'averageRating': 4.5, 'ratingCount': 100}}
+    assert build_player_estimate_rows(achievements, ratings, {}) == []

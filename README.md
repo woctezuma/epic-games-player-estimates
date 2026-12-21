@@ -19,9 +19,9 @@ pip install -r requirements.txt
 python main.py
 ```
 
-The pipeline removes products with broken achievements, keeps the products present in both the achievements and the ratings datasets, and estimates the number of players of each game.
+The pipeline removes products with broken achievements, keeps the products present in both the achievements and the ratings datasets, and estimates the number of players of each game. Exclusion reasons are printed for products with no achievements, no positive achievement rarity, or missing or incomplete achievement sets.
 
-It writes `data/player_estimates.csv` and prints the Pearson and Spearman correlations between the Bayes rating and the estimated number of players.
+It writes `data/player_estimates.csv` and prints the Pearson and Spearman correlations between the Bayes rating and the estimated number of players. Input paths and the default output path are resolved relative to the repository root, so the script can be run from any working directory.
 
 ## Methodology
 
@@ -39,7 +39,11 @@ It writes `data/player_estimates.csv` and prints the Pearson and Spearman correl
     Bayes rating = (ratingCount * averageRating + m * C) / (ratingCount + m)
     ```
 
-    where `C` is the mean average rating and `m` is the mean number of raters, both computed over all the games in `data/game_ratings.json`.
+where `C` is the mean average rating and `m` is the mean number of raters, both computed over all the games in `data/game_ratings.json`. The Bayes rating is `N/A` when its denominator is zero.
+
+The correlation output includes the sample size and an approximate 95% Fisher-z confidence interval when defined. Correlations require at least two usable rows and non-constant inputs; confidence intervals require at least four rows and a non-perfect correlation. Spearman correlation is less sensitive to extreme player-count values than Pearson correlation.
+
+These correlations are descriptive, not causal. Player counts derived from completionist data may be biased, especially for games with few completionists.
 
 ## Data
 

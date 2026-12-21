@@ -1,10 +1,18 @@
 import csv
+import io
 
 from src.csv_utils import export_to_csv, to_csv_row, write_as_csv_row
 
 
 def test_to_csv_row():
     assert to_csv_row(['fall-guys', 24079088, 0.1]) == 'fall-guys,24079088,0.1'
+    assert to_csv_row([None]) == 'None'
+
+
+def test_to_csv_row_quotes_special_characters():
+    values = ['slug, with comma', 'say "hello"', 'line 1\nline 2']
+    row = to_csv_row(values)
+    assert list(csv.reader(io.StringIO(row))) == [values]
 
 
 def test_to_csv_row_empty():
