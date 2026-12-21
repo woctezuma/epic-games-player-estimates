@@ -1,13 +1,16 @@
+from pathlib import Path
+
 from src.csv_utils import export_to_csv
 from src.data_filters import intersect_sandbox_ids, remove_broken_achievements
 from src.data_utils import load_achievements, load_game_ratings, load_sandbox_ids_dict
 from src.estimates import (
     build_player_estimate_rows,
+    fisher_z_confidence_interval,
     pearson_correlation,
     spearman_correlation,
 )
 
-OUTPUT_FNAME = 'data/player_estimates.csv'
+OUTPUT_FNAME = Path(__file__).resolve().parent / 'data' / 'player_estimates.csv'
 
 CSV_HEADERS = [
     'Game slug',
@@ -38,6 +41,15 @@ CSV_FIELDS = [
 ]
 
 
+def format_correlation(correlation, sample_size):
+    value = 'N/A' if correlation is None else f'{correlation:.3f}'
+    interval = fisher_z_confidence_interval(correlation, sample_size)
+    if interval is None:
+        return f'{value} (n = {sample_size})'
+    lower, upper = interval
+    return f'{value} (95% CI [{lower:.3f}, {upper:.3f}]; n = {sample_size})'
+
+
 def main(output_fname=OUTPUT_FNAME, verbose=True):
     achievement_data = load_achievements()
     game_rating_data = load_game_ratings()
@@ -61,16 +73,23 @@ def main(output_fname=OUTPUT_FNAME, verbose=True):
     export_to_csv(csv_rows, output_fname, headers=CSV_HEADERS, fields=CSV_FIELDS)
 
     estimable_rows = [row for row in rows if row['estimated_players'] is not None]
-    bayes_ratings = [row['bayes_rating'] for row in estimable_rows]
-    estimated_players = [row['estimated_players'] for row in estimable_rows]
+    correlation_rows = [row for row in estimable_rows if row['bayes_rating'] is not None]
+    bayes_ratings = [row['bayes_rating'] for row in correlation_rows]
+    estimated_players = [row['estimated_players'] for row in correlation_rows]
 
     if verbose:
         print(f'#products = {len(rows)} written to {output_fname}')
         print(f'#products with a player estimate = {len(estimable_rows)}')
         pearson = pearson_correlation(bayes_ratings, estimated_players)
         spearman = spearman_correlation(bayes_ratings, estimated_players)
-        print(f'Pearson correlation (Bayes rating vs. estimated players) = {pearson}')
-        print(f'Spearman correlation (Bayes rating vs. estimated players) = {spearman}')
+        print(
+            'Pearson correlation (Bayes rating vs. estimated players) = '
+            f'{format_correlation(pearson, len(correlation_rows))}'
+        )
+        print(
+            'Spearman correlation (Bayes rating vs. estimated players) = '
+            f'{format_correlation(spearman, len(correlation_rows))}'
+        )
 
     return rows
 

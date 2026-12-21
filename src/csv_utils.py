@@ -1,5 +1,11 @@
+import csv
+import io
+
+
 def to_csv_row(values):
-    return ','.join(str(v) for v in values)
+    output = io.StringIO(newline='')
+    csv.writer(output).writerow([str(value) for value in values])
+    return output.getvalue().removesuffix('\r\n')
 
 
 def write_as_csv_row(values, f):
@@ -12,7 +18,7 @@ def write_as_csv_row(values, f):
 def export_to_csv(data, fname, headers=None, fields=None):
     headers = headers or []
     fields = fields or []
-    with open(fname, "w", encoding="utf8") as f:
+    with open(fname, "w", encoding="utf8", newline='') as f:
         write_as_csv_row(headers, f)
         for entry in data:
             values = [entry[k] for k in fields]

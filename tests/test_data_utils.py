@@ -9,22 +9,19 @@ def write_json(tmp_path, name, data):
     (data_folder / name).write_text(json.dumps(data), encoding='utf8')
 
 
-def test_load_achievements(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
+def test_load_achievements(tmp_path):
     expected = {'sandbox': {'totalAchievements': 35}}
     write_json(tmp_path, 'achievements.json', expected)
-    assert load_achievements() == expected
+    assert load_achievements(tmp_path / 'data') == expected
 
 
-def test_load_game_ratings(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
+def test_load_game_ratings(tmp_path):
     expected = {'sandbox': {'averageRating': 4.82, 'ratingCount': 152}}
     write_json(tmp_path, 'game_ratings.json', expected)
-    assert load_game_ratings() == expected
+    assert load_game_ratings(tmp_path / 'data') == expected
 
 
-def test_load_sandbox_ids_dict(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
+def test_load_sandbox_ids_dict(tmp_path):
     expected = {'grime': '3bb4afc31dd241c787bad056e9b8dbf9'}
     write_json(tmp_path, 'sandbox_ids.json', expected)
-    assert load_sandbox_ids_dict() == expected
+    assert load_sandbox_ids_dict(tmp_path / 'data') == expected

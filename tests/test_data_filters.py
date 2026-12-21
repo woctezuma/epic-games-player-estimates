@@ -3,7 +3,10 @@ from src.data_filters import intersect_sandbox_ids, remove_broken_achievements
 
 def make_product(percents):
     return {
-        'achievements': [{'achievement': {'rarity': {'percent': percent}}} for percent in percents]
+        'achievementSets': [
+            {'isBase': True, 'numProgressed': 10, 'numCompleted': 1},
+        ],
+        'achievements': [{'achievement': {'rarity': {'percent': percent}}} for percent in percents],
     }
 
 
@@ -21,6 +24,18 @@ def test_remove_broken_achievements_keeps_input_untouched():
     data = {'valid': make_product([0.5]), 'broken': make_product([0])}
     remove_broken_achievements(data, verbose=False)
     assert sorted(data) == ['broken', 'valid']
+
+
+def test_remove_broken_achievements_reports_exclusion_reasons(capsys):
+    no_sets = make_product([0.5])
+    no_sets['achievementSets'] = []
+    data = {'empty': make_product([]), 'no-sets': no_sets}
+
+    assert remove_broken_achievements(data, verbose=True) == {}
+
+    output = capsys.readouterr().out
+    assert '#products excluded (no achievements) = 1' in output
+    assert '#products excluded (no achievement sets) = 1' in output
 
 
 def test_intersect_sandbox_ids():

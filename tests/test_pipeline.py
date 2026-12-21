@@ -1,13 +1,16 @@
 import csv
-from pathlib import Path
 
-from main import CSV_HEADERS, main
+from main import CSV_HEADERS, format_correlation, main
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+
+def test_format_correlation_includes_interval_and_sample_size():
+    formatted = format_correlation(0.5, 100)
+    assert formatted.startswith('0.500 (95% CI [')
+    assert formatted.endswith(']; n = 100)')
 
 
 def test_main_pipeline(tmp_path, monkeypatch):
-    monkeypatch.chdir(REPO_ROOT)
+    monkeypatch.chdir(tmp_path)
     output_fname = tmp_path / 'player_estimates.csv'
 
     rows = main(output_fname=output_fname, verbose=False)
@@ -32,7 +35,7 @@ def test_main_pipeline(tmp_path, monkeypatch):
 
 
 def test_main_pipeline_spot_check(tmp_path, monkeypatch):
-    monkeypatch.chdir(REPO_ROOT)
+    monkeypatch.chdir(tmp_path)
     output_fname = tmp_path / 'player_estimates.csv'
 
     rows = main(output_fname=output_fname, verbose=False)
@@ -42,3 +45,17 @@ def test_main_pipeline_spot_check(tmp_path, monkeypatch):
     assert fall_guys['num_players'] == 24079088
     assert fall_guys['num_completed'] == 24293
     assert fall_guys['estimated_players'] == 24293000
+
+
+def test_main_pipeline_handles_empty_input(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr('main.load_achievements', lambda: {})
+    monkeypatch.setattr('main.load_game_ratings', lambda: {})
+    monkeypatch.setattr('main.load_sandbox_ids_dict', lambda: {})
+
+    rows = main(output_fname=tmp_path / 'empty.csv', verbose=True)
+
+    assert rows == []
+    output = capsys.readouterr().out
+    assert '#products with a player estimate = 0' in output
+    assert 'Pearson correlation (Bayes rating vs. estimated players) = N/A (n = 0)' in output
+    assert 'Spearman correlation (Bayes rating vs. estimated players) = N/A (n = 0)' in output
